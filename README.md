@@ -8,7 +8,7 @@ A curated set of AI agent **skills** for orchestrating large efforts on an issue
 
 The repo has two layers:
 
-- **`skills/`** — 35 vendor-agnostic skills an agent loads mid-session. Communication skills (caveman, ste100, conventional-commits) govern all text. Orchestrator skills (forge, forge-flow, loops) drive the session. Planning skills (wayfinder, grilling, prototype, deep-research, planning-and-task-breakdown, domain-modeling) shape the map. Execution skills (using-git-worktrees, subagent-driven-development, dispatching-parallel-agents, finishing-a-development-branch, verification-before-completion, pr-review, pr-resolve, creating-pull-requests) build the code. Bootstrap skills (forge-init, forge-setup, forge-docs, forge-cleanup) maintain the repo itself. Sidecar skills (`12-factor-app`, `kiss-principle`, `frontend-design`, `forge-tailwindcss-conventions`, `forge-eu-accessibility`, `forge-seo`) ride alongside — domain conventions loaded when the task touches them.
+- **`skills/`** — 36 vendor-agnostic skills an agent loads mid-session. Communication skills (caveman, ste100, conventional-commits) govern all text. Orchestrator skills (forge, forge-flow, loops, babysit-pr) drive the session. Planning skills (wayfinder, grilling, prototype, deep-research, planning-and-task-breakdown, domain-modeling) shape the map. Execution skills (using-git-worktrees, subagent-driven-development, dispatching-parallel-agents, finishing-a-development-branch, verification-before-completion, pr-review, pr-resolve, creating-pull-requests) build the code. Bootstrap skills (forge-init, forge-setup, forge-docs, forge-cleanup) maintain the repo itself. Sidecar skills (`12-factor-app`, `kiss-principle`, `frontend-design`, `forge-tailwindcss-conventions`, `forge-eu-accessibility`, `forge-seo`) ride alongside — domain conventions loaded when the task touches them.
 - **`docs/`** — convention scaffolding for the artefacts the agent produces: ADRs in `docs/adr/`, system designs in `docs/system-design/`, how-to guides in `docs/guides/`, deep research artifacts in `docs/dev/agents/`. RFC-style decisions live as wayfinder tickets on the tracker, not as docs files.
 
 ---
@@ -21,8 +21,8 @@ Counts use OpenAI `o200k_base`, which Tiktokenizer marks compatible with GPT-5.6
 |---|---:|
 | Session-start `SKILL.md` bodies (`forge`, `forge-flow`, `caveman`, `wayfinder`) | 7,547 tokens |
 | Session-start `name` and `description` values | 262 tokens |
-| All 35 `SKILL.md` bodies, excluding frontmatter | 39,018 tokens |
-| All 35 `name` and `description` values | 1,188 words, 1,803 tokens |
+| All 36 `SKILL.md` bodies, excluding frontmatter | 40,333 tokens |
+| All 36 `name` and `description` values | 1,244 words, 1,892 tokens |
 
 Counts cover prompt text only. They exclude tool schemas, chat framing, and harness overhead.
 
@@ -50,7 +50,7 @@ The skills in this repo have the following external dependencies. Ensure these a
 
 | Skill | Required tools / dependencies |
 |-------|-------------------------------|
-| **forge**, **forge-flow**, **wayfinder**, **git-issue-tracker**, **creating-pull-requests**, **pr-review**, **pr-resolve**, **finishing-a-development-branch** | `gh` (GitHub CLI, ≥2.0), authenticated (`gh auth status`) |
+| **forge**, **forge-flow**, **wayfinder**, **git-issue-tracker**, **creating-pull-requests**, **pr-review**, **pr-resolve**, **babysit-pr**, **finishing-a-development-branch** | `gh` (GitHub CLI, ≥2.0), authenticated (`gh auth status`) |
 | **forge-init**, **wayfinder** | `gh` + `gh api` (label creation, sub-issue wiring) |
 | **loops**, **pr-review**, **pr-resolve** | `bash` (POSIX), `kimi -p` (or harness equivalent after forge-setup) |
 | **using-git-worktrees**, **subagent-driven-development**, **finishing-a-development-branch** | `git` (≥2.20 for `git worktree`), project test runner (`npm test` / `cargo test` / `pytest` / `go test ./...`) |
@@ -247,7 +247,7 @@ flowchart LR
 
 ### 5. Review — PR Draft → Review → Resolve Loop
 
-After squash commits land, **`creating-pull-requests`** drafts the PR with **`ste100`** prose (draft mode, AI disclosure). **`verification-before-completion`** re-runs the full suite on the merged feat branch. **`pr-review`** runs in a worktree, drives a `kimi -p` loop via **`loops`**, and posts ONE review under the authenticated user's identity in **`caveman-review`** format. If findings come back 🔴 or 🟡, **`pr-resolve`** consumes them: one resolver per finding group, each in its own worktree off the PR head, commits under **`use-git-identity`**, pushes, replies in each review thread, and re-runs `pr-review`. The loop ends when no 🔴/🟡 findings remain.
+After squash commits land, **`creating-pull-requests`** drafts the PR with **`ste100`** prose (draft mode, AI disclosure). **`verification-before-completion`** re-runs the full suite on the merged feat branch. **`pr-review`** runs in a worktree, drives a `kimi -p` loop via **`loops`**, and posts ONE review under the authenticated user's identity in **`caveman-review`** format. If findings come back 🔴 or 🟡, **`pr-resolve`** consumes them: one resolver per finding group, each in its own worktree off the PR head, commits under **`use-git-identity`**, pushes, replies in each review thread, and re-runs `pr-review`. The loop ends when no 🔴/🟡 findings remain. For long-running watch duty over a live PR — review bots, human comments, CI, one squashed fix commit per round until mergeable — **`babysit-pr`** runs the loop itself, with every wait as a cron.
 
 ```mermaid
 flowchart LR
@@ -316,6 +316,7 @@ Each forge step emits concrete files. The table below shows what gets written wh
 | [`skills/verification-before-completion/SKILL.md`](skills/verification-before-completion/SKILL.md) | Iron Law: NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE | on-demand | [obra/superpowers](https://raw.githubusercontent.com/obra/superpowers/main/skills/verification-before-completion/SKILL.md) | [`docs/guides/verification-before-completion.md`](docs/guides/verification-before-completion.md) |
 | [`skills/pr-review/SKILL.md`](skills/pr-review/SKILL.md) | Validate → review loop → post ONE review (caveman-review findings) inside a worktree | on-demand | [local](https://raw.githubusercontent.com/weselben/RooForge/main/skills/pr-review/SKILL.md) | [`docs/guides/pr-review.md`](docs/guides/pr-review.md) |
 | [`skills/pr-resolve/SKILL.md`](skills/pr-resolve/SKILL.md) | Findings → fix → push → thread replies (loop until no 🔴/🟡) | on-demand | [local](https://raw.githubusercontent.com/weselben/RooForge/main/skills/pr-resolve/SKILL.md) | [`docs/guides/pr-resolve.md`](docs/guides/pr-resolve.md) |
+| [`skills/babysit-pr/SKILL.md`](skills/babysit-pr/SKILL.md) | Keep a PR moving end to end: body, self-review, bot watches, plan check, squash fix commit, loop until mergeable | on-demand | [local](https://raw.githubusercontent.com/weselben/RooForge/main/skills/babysit-pr/SKILL.md) | [`docs/guides/babysit-pr.md`](docs/guides/babysit-pr.md) |
 | [`skills/loops/SKILL.md`](skills/loops/SKILL.md) | Shell framework: render prompt template, cavemanize, drive `kimi -p` until DONE:/BLOCKED: | on-demand | [local](https://raw.githubusercontent.com/weselben/RooForge/main/skills/loops/SKILL.md) | [`docs/guides/loops.md`](docs/guides/loops.md) |
 | [`skills/creating-pull-requests/SKILL.md`](skills/creating-pull-requests/SKILL.md) | Size-gated PR descriptions with mandatory Conventional Commit title and AI disclosure (prose per `ste100`) | on-demand | [tdhopper/dotfiles2.0](https://raw.githubusercontent.com/tdhopper/dotfiles2.0/master/.claude/skills/creating-pull-requests/SKILL.md) | [`docs/guides/creating-pull-requests.md`](docs/guides/creating-pull-requests.md) |
 | [`skills/caveman-review/SKILL.md`](skills/caveman-review/SKILL.md) | Ultra-compressed code review comments: location, problem, fix — one line per finding | on-demand | [JuliusBrussee/caveman](https://raw.githubusercontent.com/JuliusBrussee/caveman/main/skills/caveman-review/SKILL.md) | [`docs/guides/caveman-review.md`](docs/guides/caveman-review.md) |
